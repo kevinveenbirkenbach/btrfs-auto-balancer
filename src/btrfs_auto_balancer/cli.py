@@ -24,17 +24,19 @@ def positive_int(value):
 def build_parser():
     """Return the argument parser for the btrfs-auto-balancer command."""
     parser = argparse.ArgumentParser(
-        description="Run btrfs balance with countdown and display balance status."
+        description=(
+            "Run btrfs balance with a rising usage threshold and display its status."
+        )
     )
     parser.add_argument(
-        "countdown",
+        "target_usage",
         type=positive_int,
-        help="Initial countdown value for dusage and musage.",
+        help="The dusage and musage threshold of the last round.",
     )
     parser.add_argument(
-        "count_down_step",
+        "usage_step",
         type=positive_int,
-        help="The step to decrement the countdown by each loop.",
+        help="The step added to the threshold after each round, starting at 0.",
     )
     parser.add_argument(
         "--drive_path",
@@ -60,7 +62,7 @@ def main(argv=None):
 
     try:
         if args.drive_path:
-            run_btrfs_balance(args.drive_path, args.countdown, args.count_down_step)
+            run_btrfs_balance(args.drive_path, args.target_usage, args.usage_step)
             return 0
 
         btrfs_mounts = get_btrfs_mounts()
@@ -69,7 +71,7 @@ def main(argv=None):
             return 1
 
         for drive_path in btrfs_mounts:
-            run_btrfs_balance(drive_path, args.countdown, args.count_down_step)
+            run_btrfs_balance(drive_path, args.target_usage, args.usage_step)
     except MissingBinaryError as error:
         print(f"Error: {error}", file=sys.stderr)
         return EXIT_MISSING_BINARY

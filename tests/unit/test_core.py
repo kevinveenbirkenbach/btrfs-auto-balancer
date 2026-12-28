@@ -64,26 +64,43 @@ class TestBalanceCommand(unittest.TestCase):
 
 
 class TestRunBtrfsBalance(unittest.TestCase):
-    def _run(self, countdown, step):
+    def _run(self, target_usage, usage_step):
         with (
             mock.patch("btrfs_auto_balancer.core.subprocess.Popen") as popen,
             mock.patch("btrfs_auto_balancer.core.print_balance_status"),
             mock.patch("btrfs_auto_balancer.core.time.sleep"),
         ):
             popen.return_value.poll.return_value = 0
-            run_btrfs_balance("/data", countdown, step)
-        return [call.args[0] for call in popen.call_args_list]
+            run_btrfs_balance("/data", target_usage, usage_step)
+        return [call.args[0][3:5] for call in popen.call_args_list]
 
-    def test_counts_down_to_the_minimum_usage(self):
-        commands = self._run(20, 5)
-
+    def test_counts_up_from_empty_chunks_to_the_target(self):
         self.assertEqual(
-            [command[3] for command in commands],
-            ["-dusage=20", "-dusage=15", "-dusage=10"],
+            self._run(20, 5),
+            [
+                ["-dusage=0", "-musage=0"],
+                ["-dusage=5", "-musage=5"],
+                ["-dusage=10", "-musage=10"],
+                ["-dusage=15", "-musage=15"],
+                ["-dusage=20", "-musage=20"],
+            ],
         )
 
-    def test_threshold_at_or_below_minimum_does_nothing(self):
-        self.assertEqual(self._run(5, 1), [])
+    def test_the_last_round_is_the_target_when_the_step_does_not_fit(self):
+        self.assertEqual(
+            self._run(20, 15),
+            [
+                ["-dusage=0", "-musage=0"],
+                ["-dusage=15", "-musage=15"],
+                ["-dusage=20", "-musage=20"],
+            ],
+        )
+
+    def test_a_step_above_the_target_frees_empty_chunks_first(self):
+        self.assertEqual(
+            self._run(5, 10),
+            [["-dusage=0", "-musage=0"], ["-dusage=5", "-musage=5"]],
+        )
 
     def test_zero_step_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -95,8 +112,8 @@ class TestRunBtrfsBalance(unittest.TestCase):
             mock.patch("btrfs_auto_balancer.core.print_balance_status") as status,
             mock.patch("btrfs_auto_balancer.core.time.sleep"),
         ):
-            popen.return_value.poll.side_effect = [None, None, 0]
-            run_btrfs_balance("/data", 10, 5)
+            popen.return_value.poll.side_effect = [None, None, 0, 0]
+            run_btrfs_balance("/data", 10, 10)
 
         self.assertEqual(status.call_count, 2)
 

@@ -51,7 +51,7 @@ class TestCli(unittest.TestCase):
         result = run_cli("90")
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("count_down_step", result.stderr)
+        self.assertIn("usage_step", result.stderr)
 
     def test_missing_findmnt_fails_cleanly(self):
         with tempfile.TemporaryDirectory() as empty:
