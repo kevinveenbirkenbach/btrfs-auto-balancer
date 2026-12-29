@@ -2,7 +2,6 @@ import subprocess
 import time
 
 BALANCE_POLL_SECONDS = 2
-MIN_USAGE = 5
 
 REQUIRED_BINARIES = ("findmnt", "btrfs")
 EXIT_MISSING_BINARY = 127
@@ -61,19 +60,22 @@ def print_balance_status(drive_path):
         raise MissingBinaryError("btrfs") from error
 
 
-def run_btrfs_balance(drive_path, countdown, count_down_step):
-    """Balance a mount point repeatedly, lowering the usage threshold each round.
+def run_btrfs_balance(drive_path, target_usage, usage_step):
+    """Balance a mount point repeatedly, raising the usage threshold each round.
 
     Args:
         drive_path: Mount point to balance.
-        countdown: Initial dusage/musage threshold.
-        count_down_step: Amount subtracted from the threshold after each round.
-    """
-    if count_down_step <= 0:
-        raise ValueError("count_down_step must be greater than zero")
+        target_usage: Dusage/musage threshold of the last round.
+        usage_step: Amount added to the threshold after each round.
 
-    while countdown > MIN_USAGE:
-        command = balance_command(drive_path, countdown)
+    Raises:
+        subprocess.CalledProcessError: A round failed; no later round has run.
+    """
+    if usage_step <= 0:
+        raise ValueError("usage_step must be greater than zero")
+
+    for usage in (*range(0, target_usage, usage_step), target_usage):
+        command = balance_command(drive_path, usage)
         print(" ".join(command))
 
         try:
@@ -85,4 +87,5 @@ def run_btrfs_balance(drive_path, countdown, count_down_step):
             print_balance_status(drive_path)
             time.sleep(BALANCE_POLL_SECONDS)
 
-        countdown -= count_down_step
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command)

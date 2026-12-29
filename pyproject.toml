@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "btrfs-auto-balancer"
 version = "1.0.0"
-description = "Balance mounted btrfs filesystems with a decreasing usage threshold."
+description = "Balance mounted btrfs filesystems with a rising usage threshold."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "AGPL-3.0-or-later" }

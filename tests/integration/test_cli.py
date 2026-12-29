@@ -47,11 +47,19 @@ class TestCli(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("must be greater than zero", result.stderr)
 
+    def test_a_target_above_100_starts_no_round(self):
+        with tempfile.TemporaryDirectory() as empty:
+            result = run_cli("150", "10", "--drive_path", "/data", path=empty)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("must not be greater than 100", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_missing_arguments_are_rejected(self):
         result = run_cli("90")
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("count_down_step", result.stderr)
+        self.assertIn("usage_step", result.stderr)
 
     def test_missing_findmnt_fails_cleanly(self):
         with tempfile.TemporaryDirectory() as empty:

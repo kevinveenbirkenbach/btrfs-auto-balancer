@@ -31,7 +31,7 @@ status=$?
 set -e
 [ "${status}" -eq 2 ] || fail "a zero step exited ${status}, expected 2"
 echo "${output}" | grep -q "must be greater than zero" || fail "zero step message wrong"
-echo "ok: a zero countdown step is rejected with exit 2"
+echo "ok: a zero usage step is rejected with exit 2"
 
 set +e
 output="$(btrfs-auto-balancer 90 2>&1)"
@@ -88,13 +88,9 @@ output="$(btrfs-auto-balancer 20 5 --drive_path /mnt/btrfs 2>&1)"
 status=$?
 set -e
 [ "${status}" -eq 0 ] || fail "balancing a real filesystem exited ${status}, expected 0"
-echo "${output}" | grep -q -- "-dusage=20 -musage=20 /mnt/btrfs" || fail "the first pass is missing"
-echo "${output}" | grep -q -- "-dusage=15 -musage=15 /mnt/btrfs" || fail "the second pass is missing"
-echo "${output}" | grep -q -- "-dusage=10 -musage=10 /mnt/btrfs" || fail "the third pass is missing"
-if echo "${output}" | grep -q -- "-dusage=5"; then
-    fail "balancing continued at or below the minimum usage"
-fi
-echo "ok: real btrfs balance runs three passes at 20, 15 and 10 then stops"
+passes="$(echo "${output}" | sed -n 's|^btrfs balance start -dusage=\([0-9]*\) -musage=\1 /mnt/btrfs$|\1|p' | tr '\n' ' ')"
+[ "${passes}" = "0 5 10 15 20 " ] || fail "the passes ran at '${passes}', expected 0 5 10 15 20"
+echo "ok: real btrfs balance runs five passes, from 0 up to 20"
 
 set +e
 output="$(btrfs-auto-balancer 20 15 2>&1)"

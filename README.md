@@ -13,34 +13,35 @@
 
 ```mermaid
 flowchart TD
-    A["btrfs-auto-balancer COUNTDOWN STEP"] --> B{"--drive_path given?"}
+    A["btrfs-auto-balancer TARGET STEP"] --> B{"--drive_path given?"}
     B -- yes --> D["take that mount point"]
     B -- no --> C["findmnt -t btrfs"]
     C --> C2{"any btrfs mount found?"}
     C2 -- no --> X["No Btrfs filesystems found - exit 1"]
     C2 -- yes --> D
-    D --> E{"countdown greater than 5?"}
-    E -- no --> Z["next mount, or exit 0"]
-    E -- yes --> F["btrfs balance start -dusage=N -musage=N"]
+    D --> E["N = 0"]
+    E --> F["btrfs balance start -dusage=N -musage=N"]
     F --> G{"balance process still running?"}
     G -- yes --> H["btrfs fi df + btrfs balance status, wait 2s"]
     H --> G
-    G -- no --> I["countdown = countdown - STEP"]
-    I --> E
+    G -- no --> I{"N equals TARGET?"}
+    I -- yes --> Z["next mount, or exit 0"]
+    I -- no --> J["N = N + STEP, at most TARGET"]
+    J --> F
 ```
 
-`btrfs-auto-balancer 20 5` therefore runs three passes, at `-dusage=20`, `15` and `10`, and stops before reaching the minimum of `5`.
+`btrfs-auto-balancer 20 5` therefore runs five passes, at `-dusage=0`, `5`, `10`, `15` and `20`. A threshold selects every chunk that is filled to less than it, and `0` selects the empty ones, so the first pass frees the empty chunks without copying anything, and each later pass has that space to rewrite the next fuller chunks into.
 
 ## 🎯 Purpose
 
-Btrfs Auto Balancer simplifies Btrfs volume maintenance by automating the balance process. It dynamically decrements usage thresholds (for both data and metadata) and displays real-time status updates during balancing operations. Whether you're managing a single drive or all mounted Btrfs filesystems, this tool helps keep your system optimized.
+Btrfs Auto Balancer simplifies Btrfs volume maintenance by automating the balance process. It dynamically raises usage thresholds (for both data and metadata) and displays real-time status updates during balancing operations. Whether you're managing a single drive or all mounted Btrfs filesystems, this tool helps keep your system optimized.
 
 ## 🚀 Features
 
-- **Dynamic Balancing:** Automatically decrements disk usage thresholds during balancing operations. 🔄
+- **Dynamic Balancing:** Automatically raises disk usage thresholds during balancing operations. 🔄
 - **Real-Time Monitoring:** Continuously displays current Btrfs filesystem status and balance progress. 📊
 - **Multi-Drive Support:** Balances a specific drive if provided, or processes all mounted Btrfs volumes if no drive is specified. 💻
-- **Flexible Parameters:** Easily adjust initial thresholds and decrement steps to suit your system's needs. 🔧
+- **Flexible Parameters:** Easily adjust the target threshold and the step to suit your system's needs. 🔧
 
 ## 🛠 Requirements
 
@@ -67,26 +68,26 @@ The package installs **two** identical commands: `btrfs-auto-balancer` (primary)
 ### Balancing a Specific Btrfs Drive
 
 ```bash
-sudo btrfs-auto-balancer <countdown> <count_down_step> --drive_path <drive_path>
+sudo btrfs-auto-balancer <target_usage> <usage_step> --drive_path <drive_path>
 ```
 
 ### Balancing All Mounted Btrfs Drives
 
 ```bash
-sudo btrfs-auto-balancer <countdown> <count_down_step>
+sudo btrfs-auto-balancer <target_usage> <usage_step>
 ```
 
-Replace `<countdown>` with the initial usage threshold (for both data and metadata) and `<count_down_step>` with the decrement step for each balance iteration. Both must be **greater than zero** — a step of `0` would loop forever and is rejected.
+Replace `<target_usage>` with the usage threshold of the last pass (for both data and metadata), from `1` to `100`, and `<usage_step>` with the amount the threshold rises after each pass. The step must be **greater than zero**, because a step of `0` would loop forever.
 
-Balancing stops once the threshold drops to `5` or below. `btrfs-auto-balancer 20 5` therefore runs three passes, at `-dusage=20`, `15` and `10`.
+Balancing starts at `0` and ends with the target, also when the step does not fit evenly: `btrfs-auto-balancer 20 15` runs at `-dusage=0`, `15` and `20`.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Finished. |
-| `1` | No Btrfs filesystem was found. |
-| `2` | Invalid command line arguments, including a countdown or step of zero or less. |
+| `1` | No Btrfs filesystem was found, or a pass failed. The later passes of that filesystem are left out, the other filesystems are still balanced. |
+| `2` | Invalid command line arguments, including a target outside `1` to `100` or a step of zero or less. |
 | `127` | A required command is not installed. |
 
 ## 🧪 Development
