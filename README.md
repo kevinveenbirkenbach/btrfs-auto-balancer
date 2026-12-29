@@ -77,7 +77,7 @@ sudo btrfs-auto-balancer <target_usage> <usage_step> --drive_path <drive_path>
 sudo btrfs-auto-balancer <target_usage> <usage_step>
 ```
 
-Replace `<target_usage>` with the usage threshold of the last pass (for both data and metadata) and `<usage_step>` with the amount the threshold rises after each pass. Both must be **greater than zero** — a step of `0` would loop forever and is rejected.
+Replace `<target_usage>` with the usage threshold of the last pass (for both data and metadata), from `1` to `100`, and `<usage_step>` with the amount the threshold rises after each pass. The step must be **greater than zero**, because a step of `0` would loop forever.
 
 Balancing starts at `0` and ends with the target, also when the step does not fit evenly: `btrfs-auto-balancer 20 15` runs at `-dusage=0`, `15` and `20`.
 
@@ -86,8 +86,8 @@ Balancing starts at `0` and ends with the target, also when the step does not fi
 | Code | Meaning |
 | --- | --- |
 | `0` | Finished. |
-| `1` | No Btrfs filesystem was found. |
-| `2` | Invalid command line arguments, including a target or step of zero or less. |
+| `1` | No Btrfs filesystem was found, or a pass failed. The later passes of that filesystem are left out, the other filesystems are still balanced. |
+| `2` | Invalid command line arguments, including a target outside `1` to `100` or a step of zero or less. |
 | `127` | A required command is not installed. |
 
 ## 🧪 Development

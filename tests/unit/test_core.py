@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from unittest import mock
 
@@ -64,15 +65,24 @@ class TestBalanceCommand(unittest.TestCase):
 
 
 class TestRunBtrfsBalance(unittest.TestCase):
-    def _run(self, target_usage, usage_step):
+    def _run(self, target_usage, usage_step, failing=None):
+        def start(command):
+            process = mock.Mock()
+            process.returncode = 1 if command[3] == failing else 0
+            process.poll.return_value = process.returncode
+            return process
+
         with (
             mock.patch("btrfs_auto_balancer.core.subprocess.Popen") as popen,
             mock.patch("btrfs_auto_balancer.core.print_balance_status"),
             mock.patch("btrfs_auto_balancer.core.time.sleep"),
         ):
-            popen.return_value.poll.return_value = 0
-            run_btrfs_balance("/data", target_usage, usage_step)
-        return [call.args[0][3:5] for call in popen.call_args_list]
+            popen.side_effect = start
+            try:
+                run_btrfs_balance("/data", target_usage, usage_step)
+            finally:
+                self.rounds = [call.args[0][3:5] for call in popen.call_args_list]
+        return self.rounds
 
     def test_counts_up_from_empty_chunks_to_the_target(self):
         self.assertEqual(
@@ -102,6 +112,14 @@ class TestRunBtrfsBalance(unittest.TestCase):
             [["-dusage=0", "-musage=0"], ["-dusage=5", "-musage=5"]],
         )
 
+    def test_a_failed_round_is_reported_and_ends_the_run(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._run(20, 5, failing="-dusage=5")
+
+        self.assertEqual(
+            self.rounds, [["-dusage=0", "-musage=0"], ["-dusage=5", "-musage=5"]]
+        )
+
     def test_zero_step_is_rejected(self):
         with self.assertRaises(ValueError):
             run_btrfs_balance("/data", 90, 0)
@@ -113,6 +131,7 @@ class TestRunBtrfsBalance(unittest.TestCase):
             mock.patch("btrfs_auto_balancer.core.time.sleep"),
         ):
             popen.return_value.poll.side_effect = [None, None, 0, 0]
+            popen.return_value.returncode = 0
             run_btrfs_balance("/data", 10, 10)
 
         self.assertEqual(status.call_count, 2)

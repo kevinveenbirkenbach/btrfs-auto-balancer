@@ -67,6 +67,9 @@ def run_btrfs_balance(drive_path, target_usage, usage_step):
         drive_path: Mount point to balance.
         target_usage: Dusage/musage threshold of the last round.
         usage_step: Amount added to the threshold after each round.
+
+    Raises:
+        subprocess.CalledProcessError: A round failed; no later round has run.
     """
     if usage_step <= 0:
         raise ValueError("usage_step must be greater than zero")
@@ -83,3 +86,6 @@ def run_btrfs_balance(drive_path, target_usage, usage_step):
         while process.poll() is None:
             print_balance_status(drive_path)
             time.sleep(BALANCE_POLL_SECONDS)
+
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command)
